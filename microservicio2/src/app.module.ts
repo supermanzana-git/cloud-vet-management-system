@@ -7,6 +7,7 @@ import { ConsultaController } from './consulta.controller';
 import { TratamientoService } from './tratamiento.service';
 import { TratamientoController } from './tratamiento.controller';
 import { HealthController } from './health.controller';
+import { readFileSync } from 'node:fs';
 
 function requiredEnv(name: string): string {
   const value = process.env[name];
@@ -27,6 +28,10 @@ function requiredEnv(name: string): string {
       username: requiredEnv('DB_USERNAME'),
       password: requiredEnv('DB_PASSWORD'),
       database: requiredEnv('DB_NAME'),
+      ssl: {
+        ca: readFileSync(requiredEnv('DB_SSL_CA'), 'utf8'),
+        rejectUnauthorized: true,
+      },
       entities: [Consulta, Tratamiento],
       synchronize: true,
       retryAttempts: 10,

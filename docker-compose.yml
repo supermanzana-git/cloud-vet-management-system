@@ -27,6 +27,20 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+  
+  mysql-ca:
+    image: mysql:8.4
+    user: "0:0"
+    network_mode: none
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - cp /var/lib/mysql/ca.pem /mysql-ca/ca.pem && chmod 644 /mysql-ca/ca.pem
+    volumes:
+      - mysql_data:/var/lib/mysql:ro
+      - mysql_ca:/mysql-ca
+    depends_on:
+      mysql:
+        condition: service_healthy
 
   mongo:
     image: mongo:7.0
@@ -67,10 +81,15 @@ services:
       DB_USERNAME: ${MYSQL_USER}
       DB_PASSWORD: ${MYSQL_PASSWORD}
       DB_NAME: ${MYSQL_DATABASE}
+      DB_SSL_CA: /mysql-ca/ca.pem
       MS1_URL: http://ms1:8000/api
+    volumes:
+      - mysql_ca:/mysql-ca:ro
     depends_on:
       mysql:
         condition: service_healthy
+      mysql-ca:
+        condition: service_completed_successfully
 
   ms3:
     build: ./microservicio3
@@ -101,3 +120,4 @@ volumes:
   postgres_data:
   mysql_data:
   mongo_data:
+  mysql_ca:
