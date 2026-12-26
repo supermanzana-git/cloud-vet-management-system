@@ -8,15 +8,25 @@ import { TratamientoService } from './tratamiento.service';
 import { TratamientoController } from './tratamiento.controller';
 import { HealthController } from './health.controller';
 
+function requiredEnv(name: string): string {
+  const value = process.env[name];
+
+  if (!value) {
+    throw new Error(`Missing environment variable: ${name}`);
+  }
+
+  return value;
+}
+
 @Module({
   imports: [
     TypeOrmModule.forRoot({
       type: 'mysql',
-      host: '172.31.21.115',     // IP privada de tu EC2 con MySQL
-      port: 3307,                // Puerto mapeado (3307 externo → 3306 interno)
-      username: 'root',
-      password: 'utec',
-      database: 'consultasdb',
+      host: requiredEnv('DB_HOST'),
+      port: Number(requiredEnv('DB_PORT')),
+      username: requiredEnv('DB_USERNAME'),
+      password: requiredEnv('DB_PASSWORD'),
+      database: requiredEnv('DB_NAME'),
       entities: [Consulta, Tratamiento],
       synchronize: true,
       retryAttempts: 10,

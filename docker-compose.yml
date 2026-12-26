@@ -1,55 +1,103 @@
-version: '3.8'
-
 services:
-  ms1:
-    build:
-      context: ./microservicio1
-    container_name: ms1
-    ports:
-      - "8000:8000"
+  postgres:
+    image: postgres:16
     environment:
-      - DB_NAME=pacientes_db
-      - DB_USER=user
-      - DB_PASSWORD=password
-      - DB_HOST=172.31.21.115   # ← IP privada EC2 de PostgreSQL
-      - DB_PORT=5432
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Define POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo:
+    image: mongo:7.0
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?Define MONGO_PASSWORD}
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping: 1}).ok ? 0 : 1)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  ms1:
+    build: ./microservicio1
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Define DJANGO_SECRET_KEY}
+      DJANGO_DEBUG: "False"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   ms2:
-    build:
-      context: ./microservicio2
-    container_name: ms2
+    build: ./microservicio2
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
-      - DB_HOST=172.31.21.115
-      - DB_PORT=3307
-      - DB_USERNAME=root
-      - DB_PASSWORD=utec
-      - DB_NAME=consultasdb
-      
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_USERNAME: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+      MS1_URL: http://ms1:8000/api
+    depends_on:
+      mysql:
+        condition: service_healthy
+
   ms3:
-    build:
-      context: ./microservicio3
-    container_name: ms3
+    build: ./microservicio3
     ports:
-      - "5000:80"
+      - "127.0.0.1:5000:80"
     environment:
-      - Mongo__Connection=mongodb://172.31.21.115:27017
-      - Mongo__Database=VetImagesDb
+      ASPNETCORE_URLS: http://+:80
+      Mongo__Connection: "mongodb://${MONGO_USER}:${MONGO_PASSWORD}@mongo:27017/?authSource=admin"
+      Mongo__Database: ${MONGO_DATABASE}
+    depends_on:
+      mongo:
+        condition: service_healthy
 
   ms4:
-    build:
-      context: ./microservicio4
-    container_name: ms4
+    build: ./microservicio4
     ports:
-      - "8004:8004"
+      - "127.0.0.1:8004:8004"
+    environment:
+      MS1_URL: http://ms1:8000/api
+      MS2_URL: http://ms2:3000
+      MS3_URL: http://ms3:80
     depends_on:
       - ms1
       - ms2
       - ms3
-    env_file:
-      - ./microservicio4/.env
 
-networks:
-  default:
-    driver: bridge
+volumes:
+  postgres_data:
+  mysql_data:
+  mongo_data:

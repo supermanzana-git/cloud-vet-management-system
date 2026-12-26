@@ -1,0 +1,33 @@
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.sqlite3
+
+# Node.js
+node_modules/
+dist/
+coverage/
+
+# .NET
+bin/
+obj/
+
+# IDE
+.vscode/
+.idea/
+.vs/
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db

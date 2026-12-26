@@ -1,26 +1,13 @@
-FROM node:18
-
-# Instala bash (necesario para ejecutar wait-for-it.sh)
-RUN apt-get update && apt-get install -y bash
+FROM node:22-bookworm-slim
 
 WORKDIR /app
 
-# Copia el package y el .env
-COPY package*.json ./
-COPY .env ./
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Instala dependencias
-RUN npm install
-
-# Compila el proyecto (TypeScript → JavaScript)
+COPY . .
 RUN npm run build
 
-# Copia el resto del código
-COPY . .
+EXPOSE 3000
 
-# Copia el script de espera y da permisos
-COPY wait-for-it.sh /wait-for-it.sh
-RUN chmod +x /wait-for-it.sh
-
-# Usa bash para esperar que MySQL esté listo
-CMD ["bash", "/wait-for-it.sh", "172.31.21.115:3307", "--", "npm", "run", "start"]
+CMD ["npm", "start"]

@@ -25,22 +25,39 @@ export class ConsultaService {
   }
 
   async create(dto: CreateConsultaDto) {
-     console.log('DTO recibido:', dto); 
-    // Validacion con microservicio 1 (mascota)
+     const ms1Url = process.env.MS1_URL;
+
+    if (!ms1Url) {
+      throw new HttpException(
+        'Patient service URL is not configured',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
+    }
+
     try {
-      const response = await axios.get(`http://lb-proyecto-1773710960.us-east-1.elb.amazonaws.com:8000/api/mascotas/${dto.mascotaId}/`);
-      if (response.status !== 200) {
-        throw new Error();
-      }
+      await axios.get(
+        `${ms1Url.replace(/\/+$/, '')}/mascotas/${dto.mascotaId}/`,
+        { timeout: 5000 },
+      );
     } catch (error) {
-      throw new HttpException('Mascota no encontrada en el Microservicio 1', HttpStatus.BAD_REQUEST);
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        throw new HttpException(
+          'Mascota no encontrada',
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+
+      throw new HttpException(
+        'Patient service unavailable',
+        HttpStatus.SERVICE_UNAVAILABLE,
+      );
     }
 
     // Relacion con tratamientos
     const tratamientos = await this.tratamientoRepo.findByIds(dto.tratamientoIds);
 
     const consulta = this.consultaRepo.create({
-      fecha: new Date(dto.fecha), // 👈 esto corrige el problema
+      fecha: new Date(dto.fecha), //  esto corrige el problema
       motivo: dto.motivo,
       mascotaId: dto.mascotaId,
       tratamientos,

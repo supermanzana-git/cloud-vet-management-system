@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.AspNetCore.Http;
 using MongoDB.Bson;
 using MongoDB.Driver;
@@ -13,10 +14,16 @@ namespace VetImagesService.Services
         private readonly IMongoDatabase _database;
         private readonly GridFSBucket _bucket;
 
-        public ImageStorageService()
+        public ImageStorageService(IConfiguration configuration)
         {
-            var client = new MongoClient("mongodb://172.31.21.115:27017");
-            _database = client.GetDatabase("VetImagesDb");
+            var connection = configuration["Mongo:Connection"]
+                ?? throw new InvalidOperationException("Missing MongoDB connection");
+
+            var database = configuration["Mongo:Database"]
+                ?? throw new InvalidOperationException("Missing MongoDB database");
+
+            var client = new MongoClient(connection);
+            _database = client.GetDatabase(database);
             _bucket = new GridFSBucket(_database);
         }
 
